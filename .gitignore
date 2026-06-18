@@ -1,0 +1,6 @@
+plugins/*.so
+__pycache__/
+*.pyc
+install/
+build/
+log/

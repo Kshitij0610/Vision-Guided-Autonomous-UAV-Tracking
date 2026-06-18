@@ -1,0 +1,78 @@
+<?xml version="1.0" ?>
+<sdf version="1.6">
+  <world name="default">
+    <plugin name="gazebo_ros_state" filename="libgazebo_ros_state.so">
+      <ros>
+        <namespace>/gazebo</namespace>
+      </ros>
+    </plugin>
+
+    <!-- A global light source -->
+    <include>
+      <uri>model://sun</uri>
+    </include>
+    <!-- A ground plane -->
+    <include>
+      <uri>model://ground_plane</uri>
+    </include>
+
+    <!-- The moving actor (Pedestrian) -->
+    <actor name="actor">
+      <skin>
+        <filename>walk.dae</filename>
+        <scale>1.0</scale>
+      </skin>
+      <animation name="walking">
+        <filename>walk.dae</filename>
+        <scale>1.000000</scale>
+        <interpolate_x>true</interpolate_x>
+      </animation>
+      <script>
+        <loop>true</loop>
+        <delay_start>0.000000</delay_start>
+        <auto_start>true</auto_start>
+        <!-- 5m square loop over 20s = 1m/s -->
+        <trajectory id="0" type="walking">
+          <waypoint>
+            <time>0.0</time>
+            <pose>-2.5 -2.5 0 0 0 0</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.0</time>
+            <pose>2.5 -2.5 0 0 0 0</pose>
+          </waypoint>
+          <waypoint>
+            <time>5.1</time>
+            <pose>2.5 -2.5 0 0 0 1.570796</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.0</time>
+            <pose>2.5 2.5 0 0 0 1.570796</pose>
+          </waypoint>
+          <waypoint>
+            <time>10.1</time>
+            <pose>2.5 2.5 0 0 0 3.14159</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.0</time>
+            <pose>-2.5 2.5 0 0 0 3.14159</pose>
+          </waypoint>
+          <waypoint>
+            <time>15.1</time>
+            <pose>-2.5 2.5 0 0 0 -1.570796</pose>
+          </waypoint>
+          <waypoint>
+            <time>20.0</time>
+            <pose>-2.5 -2.5 0 0 0 -1.570796</pose>
+          </waypoint>
+        </trajectory>
+      </script>
+    </actor>
+
+    <!-- Include drone model (Visual only) -->
+    <include>
+      <uri>model://drone_with_gimbal</uri>
+      <pose>0 0 0.1 0 0 0</pose>
+    </include>
+  </world>
+</sdf>
