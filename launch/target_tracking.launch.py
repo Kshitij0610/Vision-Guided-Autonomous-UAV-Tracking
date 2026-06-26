@@ -38,17 +38,10 @@ def generate_launch_description():
         executable='mavros_node',
         output='screen',
         parameters=[
-            {'fcu_url': 'udp://127.0.0.1:14550@14555'},
+            {'fcu_url': 'udp://127.0.0.1:14555@127.0.0.1:14550'},
             {'target_system_id': 1},
             {'target_component_id': 1},
         ]
-    )
-
-    # Camera Viewer Node
-    camera_viewer_node = Node(
-        package='rqt_image_view',
-        executable='rqt_image_view',
-        arguments=['/cam/image_raw']
     )
 
     # Gimbal Controller Node (MAVROS)
@@ -58,11 +51,26 @@ def generate_launch_description():
         output='screen'
     )
 
+    # Tracking Pipeline Node (Replaces rqt_image_view)
+    tracker_pipeline_node = Node(
+        package='target_tracking_sim',
+        executable='tracker_pipeline',
+        output='screen'
+    )
+
+    person_mover_node = Node(
+        package='target_tracking_sim',
+        executable='person_mover',
+        name='person_mover',
+        output='screen'
+    )
+
     return LaunchDescription([
         set_plugin_path,
         gzserver_cmd,
         gzclient_cmd,
         mavros_node,
-        camera_viewer_node,
-        gimbal_controller_node
+        # gimbal_controller_node,
+        person_mover_node,
+        tracker_pipeline_node
     ])

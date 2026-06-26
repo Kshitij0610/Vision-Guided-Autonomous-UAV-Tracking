@@ -30,6 +30,8 @@ setup(
         'console_scripts': [
             'gazebo_pose_sync = target_tracking_sim.gazebo_pose_sync:main',
             'test_gimbal = target_tracking_sim.test_gimbal:main',
+            'tracker_pipeline = target_tracking_sim.tracker_pipeline:main',
+            'person_mover = target_tracking_sim.person_mover:main',
         ],
     },
 )

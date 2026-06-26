@@ -1,73 +1,198 @@
-# Target Tracking Simulation Stack (ROS 2 + Gazebo + ArduPilot)
+<div align="center">
 
-This repository provides a complete, out-of-the-box physics simulation environment for a multirotor drone equipped with a downward-facing camera gimbal. It perfectly bridges ArduPilot SITL, Gazebo, and ROS 2 (Humble), allowing you to jump straight into testing autonomous Computer Vision and Target Tracking algorithms without wasting hours on infrastructure setup.
+# Vision-Guided Autonomous UAV Tracking
 
-## 🚀 One-Command Setup
+### ROS 2 · ArduPilot SITL · YOLOv8 · Gazebo Classic
 
-We have designed an all-in-one installation script that automatically downloads, compiles, and configures all necessary dependencies (ArduPilot, Gazebo Plugins, MAVROS, and ROS 2 workspaces).
+[![ROS2](https://img.shields.io/badge/ROS%202-Humble-22314E?style=for-the-badge&logo=ros&logoColor=white)](https://docs.ros.org/en/humble/)
+[![Gazebo](https://img.shields.io/badge/Gazebo-Classic-FFB300?style=for-the-badge&logo=gazebo&logoColor=black)](https://classic.gazebosim.org/)
+[![YOLOv8](https://img.shields.io/badge/YOLOv8-Ultralytics-00FFFF?style=for-the-badge&logo=yolo&logoColor=black)](https://github.com/ultralytics/ultralytics)
+[![Python](https://img.shields.io/badge/Python-3.10-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![ArduPilot](https://img.shields.io/badge/ArduPilot-SITL-0B4B7B?style=for-the-badge)](https://ardupilot.org/dev/docs/sitl-simulator-software-in-the-loop.html)
 
-```bash
-# Make the script executable
-chmod +x scripts/install_infrastructure.sh
+*A full-stack autonomous tracking system bridging deep learning perception with real-time UAV control.*
 
-# Run the automated setup
-./scripts/install_infrastructure.sh
+</div>
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [System Architecture](#system-architecture)
+- [Core Engineering Challenges](#core-engineering-challenges)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Project Structure](#project-structure)
+
+---
+
+## Overview
+
+This repository implements a **Vision-Guided Autonomous Tracking System** for Unmanned Aerial Vehicles. The system integrates a fine-tuned deep learning perception pipeline with a custom real-time control engine, enabling a UAV to autonomously detect, lock onto, and dynamically track moving targets inside a physics-accurate 3D simulation.
+
+Built on **ROS 2 Humble** middleware, **ArduPilot SITL**, and **Gazebo Classic**, this project demonstrates end-to-end applied AI in robotics — from raw pixel-space inference to hardware-level MAVLink velocity commands.
+
+---
+
+## Key Features
+
+| Feature | Implementation |
+|---|---|
+| **Deep Learning Perception** | Fine-tuned YOLOv8 for real-time human/target detection from a downward-facing UAV camera |
+| **Metric State Estimation** | Projects 2D bounding box pixel errors into 3D body-frame offsets using camera intrinsics + altitude telemetry |
+| **PID + EMA Control** | Custom controller with Exponential Moving Average (EMA) low-pass filter for jitter suppression and integral anti-windup |
+| **Full-Stack Orchestration** | Single `tmux` script launches ArduPilot SITL, Gazebo Classic, MAVROS, and all ROS 2 nodes simultaneously |
+| **Dynamic Target Evaluation** | Tracks targets executing Lissajous / Figure-8 trajectories at variable speeds with simulated occlusions |
+
+---
+
+## System Architecture
+
+The architecture isolates the non-deterministic DL inference from the high-frequency control loop using asynchronous ROS 2 threading.
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                              ROS 2 Node Graph                                │
+│                                                                              │
+│   /cam/image_raw  ──►  [ Perception Node ]  ──►  /target/spatial_error      │
+│                             YOLOv8 Inference                                 │
+│                                                                              │
+│   /mavros/altitude ──►  [ Control Engine  ]  ──►  /mavros/setpoint_velocity │
+│   /mavros/imu      ──►    PID + EMA + Anti-Windup   (cmd_vel)               │
+│                                                                              │
+│   [ Gazebo Classic ] ◄─────────────────────►  [ ArduPilot SITL ]            │
+│     Rigid Body Physics + Camera Render        Flight Dynamics + MAVLink      │
+└──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-## 🎮 Running the Simulation
+### Node Responsibilities
 
-Everything is bundled into a single launch script that orchestrates `tmux` to start Gazebo, ArduPilot SITL, MAVProxy, MAVROS, and the Gimbal Controller Node in the background simultaneously.
+- **Perception Node** — Subscribes to `/cam/image_raw`, runs YOLOv8 inference, and publishes normalized spatial error vectors.
+- **Control Engine** — Converts pixel errors to altitude-scaled metric errors, applies the PID+EMA algorithm, and streams velocity setpoints to ArduPilot over MAVLink.
+- **Simulation Backend** — Gazebo handles rigid body physics and sensor rendering; ArduPilot SITL provides realistic inner-loop stabilization and attitude control.
+
+---
+
+## Core Engineering Challenges
+
+### 1. Real-Time AI Integration
+
+Bridging a **non-deterministic** deep learning model (YOLOv8 inference latency is variable) with a **deterministic** control loop (fixed-rate velocity commands) is the central systems challenge. This is resolved via decoupled asynchronous ROS 2 nodes — the control engine runs at its own fixed frequency, consuming the latest available detection without blocking on inference.
+
+### 2. Scale-Aware Metric State Estimation
+
+Raw pixel errors are meaningless to a velocity controller without scale. Altitude telemetry is fused with 2D detections to compute metric-space errors:
+
+$$e_{metric} = e_{pixel} \cdot \frac{Z}{f}$$
+
+where $Z$ is the altitude above ground level (AGL) and $f$ is the focal length in pixels derived from camera calibration. This ensures tracking gains remain physically consistent as the UAV changes altitude.
+
+### 3. Derivative Jitter Suppression via EMA
+
+Bounding box centroids from YOLO inference contain high-frequency noise that would destabilize the derivative term of a naive PID controller. The derivative input is filtered with an Exponential Moving Average:
+
+$$\text{EMA}_{t} = \alpha \cdot x_t + (1 - \alpha) \cdot \text{EMA}_{t-1}$$
+
+The smoothing factor $\alpha \in (0, 1)$ is tuned to suppress impulse noise while minimising phase lag, allowing the controller to respond to genuine target velocity changes without reacting to detection jitter.
+
+---
+
+## Installation
+
+### Prerequisites
+
+| Dependency | Required Version |
+|---|---|
+| Ubuntu | 22.04 LTS |
+| ROS 2 | Humble |
+| Gazebo | Classic |
+| Python | 3.10+ |
+| ArduPilot SITL | Latest stable |
+| MAVROS | ROS 2 compatible build |
+
+### Setup
 
 ```bash
-# Launch the entire stack
-./scripts/launch_stack.sh
-```
+# 1. Clone into your colcon workspace
+cd ~/ros2_ws/src
+git clone <your-repo-url> target_tracking_sim
 
-To gracefully kill all background simulation processes and reset your environment, simply run:
-```bash
-./scripts/kill_sim.sh
+# 2. Install Python dependencies
+pip install ultralytics opencv-python pymavlink
+
+# 3. Build the package
+cd ~/ros2_ws
+colcon build --packages-select target_tracking_sim
+
+# 4. Source the workspace
+source install/setup.bash
 ```
 
 ---
 
-## 📂 Repository Structure
+## Usage
 
-* `scripts/install_infrastructure.sh` - Automated dependency and workspace setup.
-* `scripts/launch_stack.sh` - Boots up the entire simulation stack using `tmux`.
-* `scripts/kill_sim.sh` - Force-kills all simulation processes for a clean slate.
-* `launch/target_tracking.launch.py` - The core ROS 2 launch file orchestrating MAVROS, Gazebo, and Python nodes.
-* `models/drone_with_gimbal/model.sdf` - The custom drone model, fully integrated with ArduCopter physics and a revolute camera joint.
-* `worlds/target_tracking.world` - The default Gazebo world file.
-* `config/gimbal.param` - ArduPilot SITL parameters that default the gimbal to point straight down (-90 degrees).
-* `target_tracking_sim/test_gimbal.py` - A ROS 2 Node that publishes continuous MAVROS commands to hold the gimbal pitch.
+### Launch the Full Stack
+
+```bash
+# Initialises SITL, Gazebo, MAVROS, and the YOLO tracker in a single tmux session
+./src/target_tracking_sim/scripts/launch_stack.sh
+```
+
+### Arm and Take Off
+
+Once the ArduPilot SITL console is ready:
+
+```
+mode guided
+arm throttle
+takeoff 5
+```
+
+### Runtime Controls
+
+| Input | Action |
+|---|---|
+| `p` | Activate target Figure-8 trajectory |
+| `Kp` trackbar | Tune proportional gain — controls tracking speed |
+| `Ki` trackbar | Tune integral gain — corrects steady-state offset |
+| `Kd` trackbar | Tune derivative gain — adjusts damping behaviour |
+
+All gains can be tuned live via the OpenCV GUI trackbars. The camera feed window displays real-time YOLO detections alongside tracking error metrics.
 
 ---
 
-## 🧠 Adding Your Custom Tracking Algorithm
+## Project Structure
 
-This repository is built as a standard Python ROS 2 package, making it incredibly easy to inject your own Python-based AI (OpenCV, PyTorch, YOLO, etc.).
-
-**Where to add your code:**
-1. Create your algorithm script inside the Python module: `target_tracking_sim/target_tracking_sim/my_tracker.py`.
-2. Your script should be a ROS 2 node that subscribes to `/cam/image_raw` (using `cv_bridge` to get OpenCV frames).
-3. Process the frame to find your target, and publish movement commands to `/mavros/setpoint_velocity/cmd_vel`.
-
-**How to run it:**
-1. Register your script in `setup.py` under `console_scripts` (e.g., `'my_tracker = target_tracking_sim.my_tracker:main'`).
-2. Add your node to `launch/target_tracking.launch.py` so it starts automatically with the simulation.
-3. Run `colcon build` in your workspace.
+```
+target_tracking_sim/
+│
+├── scripts/
+│   └── launch_stack.sh              # tmux orchestration for full stack
+│
+├── target_tracking_sim/
+│   ├── perception_node.py           # YOLOv8 inference + error publisher
+│   └── control_engine.py            # PID + EMA velocity controller
+│
+├── config/
+│   └── camera_intrinsics.yaml       # Camera calibration parameters
+│
+├── worlds/
+│   └── tracking_world.world         # Gazebo simulation environment
+│
+├── models/
+│   └── yolov8_custom.pt             # Fine-tuned detection weights
+│
+├── package.xml
+└── setup.py
+```
 
 ---
 
-## 🛠️ Customizing the Simulation
+<div align="center">
 
-### Adding Custom Drone Models
-The drone physics and camera definitions live in `models/drone_with_gimbal/model.sdf`. 
-If you want to use a custom frame, swap out the `iris_base` include. To adjust the camera perspective, edit the `<sensor name="cam">` pose, FOV, and resolution. Ensure the `libArduPilotPlugin.so` mappings align with your new model's joint names.
+*Built for applied research in autonomous aerial robotics and real-world AI deployment.*
 
-### Customizing the World
-The world file is located at `worlds/target_tracking.world`. 
-You can open Gazebo normally (`gazebo worlds/target_tracking.world`), drag and drop new objects, terrain, or buildings from the Insert tab, and save the world. The changes will automatically load next time you run `launch_stack.sh`.
-
-### Adding Moving Actors (Moving Targets)
-If you want to track a moving target (like a walking person or a moving car), you can add `<actor>` tags directly into `worlds/target_tracking.world`. Gazebo allows you to define waypoints and animations for actors, giving your drone a dynamic, unpredictable subject to follow!
+</div>

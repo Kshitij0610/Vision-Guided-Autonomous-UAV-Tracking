@@ -14,7 +14,7 @@ sudo apt-get install -y gazebo libgazebo-dev \
 sudo apt-get install -y git g++ python3-dev python3-opencv python3-wxgtk4.0 \
     python3-pip python3-matplotlib python3-lxml python3-yaml
 
-pip3 install future pymavlink MAVProxy empy==3.3.4 pexpect
+pip3 install future pymavlink MAVProxy empy==3.3.4 pexpect ultralytics
 
 echo "Setting up geographiclib datasets..."
 sudo geographiclib-get-geoids egm96-5 || true

@@ -7,7 +7,7 @@ class MountController(Node):
         super().__init__('mount_controller')
         self.pub = self.create_publisher(MountControl, '/mavros/mount_control/command', 10)
         self.timer = self.create_timer(1.0, self.timer_callback)
-        self.pitch = -90.0 # pointing straight down
+        self.pitch = -60.0 # pointing forward and down
 
     def timer_callback(self):
         msg = MountControl()

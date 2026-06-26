@@ -43,5 +43,7 @@ tmux send-keys -t $SESSION_NAME:MAVProxy "echo 'Then MAVROS can be used to send 
 # Select the SITL window so the user sees the ArduPilot console
 tmux select-window -t $SESSION_NAME:SITL
 
+echo "Stack launched successfully in tmux session: $SESSION_NAME"
+
 # Attach to the session
 tmux attach-session -t $SESSION_NAME
