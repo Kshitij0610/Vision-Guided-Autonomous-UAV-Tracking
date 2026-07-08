@@ -1,6 +1,0 @@
-
-path: /home/kshitij/ros2_ws/src/target_tracking_sim/yolo_dataset
-train: images/train
-val: images/train
-nc: 1
-names: ['person']

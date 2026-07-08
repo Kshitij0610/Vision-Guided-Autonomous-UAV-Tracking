@@ -32,6 +32,8 @@ setup(
             'test_gimbal = target_tracking_sim.test_gimbal:main',
             'tracker_pipeline = target_tracking_sim.tracker_pipeline:main',
             'person_mover = target_tracking_sim.person_mover:main',
+            'dataset_generator = target_tracking_sim.dataset_generator:main',
+            'dataset_generator_forward = target_tracking_sim.dataset_generator_forward:main',
         ],
     },
 )
